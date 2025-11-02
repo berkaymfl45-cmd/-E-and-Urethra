@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Delta E 1976 Hesaplayıcısı (sRGB)</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f4f4f4;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+        }
+        .color-input {
+            margin-bottom: 20px;
+            border: 1px solid #ccc;
+            padding: 15px;
+            border-radius: 5px;
+        }
+        .color-input label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        .color-input input {
+            width: 80px;
+            padding: 8px;
+            margin-right: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            text-align: center;
+        }
+        button {
+            display: block;
+            width: 100%;
+            padding: 10px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        #result {
+            margin-top: 20px;
+            padding: 15px;
+            border: 2px solid #28a745;
+            background-color: #e2ffeb;
+            font-size: 1.2em;
+            text-align: center;
+            border-radius: 5px;
+            display: none;
+        }
+        #result strong {
+            color: #28a745;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Delta E 1976 (ΔE₇₆) Hesaplayıcısı</h1>
+    <p>Lütfen sRGB (0-255) değerlerini girin.</p>
+
+    <div class="color-input">
+        <label>Renk 1: Littre Bezi (R, G, B)</label>
+        <input type="number" id="r1" min="0" max="255" value="200" placeholder="R1">
+        <input type="number" id="g1" min="0" max="255" value="100" placeholder="G1">
+        <input type="number" id="b1" min="0" max="255" value="50" placeholder="B1">
+    </div>
+
+    <div class="color-input">
+        <label>Renk 2: Dilate Üretra (R, G, B)</label>
+        <input type="number" id="r2" min="0" max="255" value="180" placeholder="R2">
+        <input type="number" id="g2" min="0" max="255" value="110" placeholder="G2">
+        <input type="number" id="b2" min="0" max="255" value="60" placeholder="B2">
+    </div>
+
+    <button onclick="calculateDeltaE()">Delta E Hesapla</button>
+
+    <div id="result">
+        Hesaplanan ΔE₇₆ Değeri: <strong id="delta-e-value"></strong>
+    </div>
+</div>
+
+<script>
+    const Xn = 0.95047, Yn = 1.00000, Zn = 1.08883;
+    const epsilon = 0.008856, kappa = 903.3;
+
+    function sRGBtoLinear(C8bit) {
+        let Cnorm = C8bit / 255.0;
+        return Cnorm <= 0.04045 ? Cnorm / 12.92 : Math.pow((Cnorm + 0.055) / 1.055, 2.4);
+    }
+
+    function linearRGBtoXYZ(Rlin, Glin, Blin) {
+        return {
+            X: Rlin * 0.4124 + Glin * 0.3576 + Blin * 0.1805,
+            Y: Rlin * 0.2126 + Glin * 0.7152 + Blin * 0.0722,
+            Z: Rlin * 0.0193 + Glin * 0.1192 + Blin * 0.9505
+        };
+    }
+
+    function XYZtoLAB(X, Y, Z) {
+        let Xr = X / Xn, Yr = Y / Yn, Zr = Z / Zn;
+        const f = (t) => t > epsilon ? Math.cbrt(t) : (kappa * t + 16) / 116;
+        let fx = f(Xr), fy = f(Yr), fz = f(Zr);
+        return { L: 116 * fy - 16, a: 500 * (fx - fy), b: 200 * (fy - fz) };
+    }
+
+    function calculateDeltaE76(LAB1, LAB2) {
+        const dL = LAB1.L - LAB2.L;
+        const da = LAB1.a - LAB2.a;
+        const db = LAB1.b - LAB2.b;
+        return Math.sqrt(dL*dL + da*da + db*db);
+    }
+
+    function calculateDeltaE() {
+        const R1 = parseInt(r1.value), G1 = parseInt(g1.value), B1 = parseInt(b1.value);
+        const R2 = parseInt(r2.value), G2 = parseInt(g2.value), B2 = parseInt(b2.value);
+
+        if ([R1,G1,B1,R2,G2,B2].some(isNaN)) {
+            alert("Lütfen tüm R, G, B alanlarına geçerli (0-255) sayılar girin.");
+            return;
+        }
+
+        const LAB1 = XYZtoLAB(...Object.values(linearRGBtoXYZ(
+            sRGBtoLinear(R1), sRGBtoLinear(G1), sRGBtoLinear(B1)
+        )));
+        const LAB2 = XYZtoLAB(...Object.values(linearRGBtoXYZ(
+            sRGBtoLinear(R2), sRGBtoLinear(G2), sRGBtoLinear(B2)
+        )));
+
+        const deltaE = calculateDeltaE76(LAB1, LAB2);
+        document.getElementById('delta-e-value').textContent = deltaE.toFixed(4);
+        document.getElementById('result').style.display = 'block';
+    }
+</script>
+
+</body>
+</html>
